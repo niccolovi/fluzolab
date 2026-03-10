@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dither Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@700;800&family=Oswald:wght@300&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0d0d;
+  --surface:#141414;
+  --surface2:#1c1c1c;
+  --border:#2a2a2a;
+  --border2:#333;
+  --accent:#FF0040;
+  --accent-dim:rgba(255,0,64,0.12);
+  --text:#f0f0f0;
+  --muted:#666;
+  --muted2:#999;
+}
+html,body{height:100%;overflow:hidden;}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'JetBrains Mono',monospace;
+  display:grid;grid-template-rows:auto 1fr;
+}
+
+/* HEADER */
+header{
+  border-bottom:1px solid var(--border);
+  padding:0.9rem 1.5rem;
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--surface);
+}
+.logo{
+  font-family:'Oswald',sans-serif;
+  font-weight:300;font-size:1.4rem;
+  letter-spacing:0.04em;
+  display:flex;align-items:center;gap:0.6rem;
+}
+.logo-dot{
+  width:10px;height:10px;
+  background:var(--accent);
+  border-radius:50%;
+  box-shadow:0 0 8px rgba(255,0,64,0.7);
+  animation:pulse 2s ease infinite;
+}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+.header-tag{
+  font-size:0.62rem;color:var(--muted);
+  letter-spacing:0.15em;text-transform:uppercase;
+}
+
+/* LAYOUT */
+.workspace{
+  display:grid;
+  grid-template-columns:280px 1fr;
+  overflow:hidden;
+  height:100%;
+}
+
+/* PANEL */
+.panel{
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  overflow-y:auto;
+  padding:1.25rem;
+  display:flex;flex-direction:column;gap:1.1rem;
+}
+.panel::-webkit-scrollbar{width:3px;}
+.panel::-webkit-scrollbar-track{background:transparent;}
+.panel::-webkit-scrollbar-thumb{background:var(--border2);}
+
+.panel-section{border-bottom:1px solid var(--border);padding-bottom:1.1rem;}
+.panel-section:last-child{border-bottom:none;}
+.section-label{
+  font-size:0.6rem;letter-spacing:0.2em;
+  text-transform:uppercase;color:var(--accent);
+  margin-bottom:0.75rem;display:flex;align-items:center;gap:0.4rem;
+}
+.section-label::after{content:'';flex:1;height:1px;background:var(--accent-dim);}
+
+/* UPLOAD */
+.upload-zone{
+  border:1px dashed var(--border2);
+  border-radius:4px;padding:1.5rem 1rem;
+  text-align:center;cursor:default;
+  transition:all 0.2s;
+  background:var(--surface2);
+  display:block;
+}
+.upload-zone.drag{border-color:var(--accent);background:var(--accent-dim);}
+.uz-icon{font-size:1.5rem;margin-bottom:0.4rem;}
+.uz-text{font-size:0.7rem;color:var(--muted2);line-height:1.6;}
+.uz-text strong{color:var(--text);display:block;font-size:0.78rem;margin-bottom:0.15rem;}
+.uz-btn{
+  display:inline-block;margin-top:0.7rem;
+  background:var(--border2);border:1px solid var(--border2);
+  border-radius:3px;padding:0.4rem 0.9rem;
+  font-family:'JetBrains Mono',monospace;font-size:0.65rem;
+  color:var(--muted2);cursor:pointer;transition:all 0.15s;
+}
+.uz-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ALGO PICKER */
+.algo-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;}
+.algo-btn{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:3px;padding:0.5rem 0.4rem;
+  font-family:'JetBrains Mono',monospace;font-size:0.62rem;
+  color:var(--muted2);cursor:pointer;transition:all 0.15s;
+  text-align:center;line-height:1.4;
+}
+.algo-btn:hover{border-color:var(--muted);color:var(--text);}
+.algo-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+
+/* PALETTE */
+.palette-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;}
+.pal-btn{
+  border:1px solid var(--border);border-radius:3px;
+  padding:0.45rem 0.3rem;cursor:pointer;
+  font-family:'JetBrains Mono',monospace;font-size:0.58rem;
+  color:var(--muted2);text-align:center;transition:all 0.15s;
+  background:var(--surface2);
+}
+.pal-btn:hover{border-color:var(--muted);color:var(--text);}
+.pal-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+.pal-preview{display:flex;gap:2px;justify-content:center;margin-bottom:0.3rem;}
+.pal-swatch{width:10px;height:10px;border-radius:1px;}
+
+/* CONTROLS */
+.control{margin-bottom:0.85rem;}
+.control:last-child{margin-bottom:0;}
+.ctrl-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;}
+.ctrl-label{font-size:0.65rem;color:var(--muted2);letter-spacing:0.05em;}
+.ctrl-val{font-size:0.68rem;color:var(--accent);font-weight:500;}
+input[type=range]{
+  width:100%;-webkit-appearance:none;
+  height:3px;border-radius:100px;
+  background:var(--border2);outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:13px;height:13px;
+  border-radius:50%;background:var(--accent);cursor:pointer;
+  box-shadow:0 0 6px rgba(232,255,71,0.4);
+}
+
+/* COLOR PAIR */
+.color-pair{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;}
+.color-field label{font-size:0.6rem;color:var(--muted2);display:block;margin-bottom:0.3rem;}
+.color-field input[type=color]{
+  width:100%;height:32px;border:1px solid var(--border2);
+  border-radius:3px;background:var(--surface2);cursor:pointer;padding:2px;
+}
+
+/* ACTIONS */
+.action-btn{
+  width:100%;border:none;border-radius:3px;
+  padding:0.75rem;font-family:'JetBrains Mono',monospace;
+  font-size:0.72rem;font-weight:700;letter-spacing:0.08em;
+  cursor:pointer;transition:all 0.15s;text-transform:uppercase;
+}
+.action-btn.primary{background:var(--accent);color:#0d0d0d;}
+.action-btn.primary:hover{opacity:0.88;}
+.action-btn.secondary{background:transparent;border:1px solid var(--border2);color:var(--muted2);margin-top:0.4rem;}
+.action-btn.secondary:hover{border-color:var(--muted);color:var(--text);}
+
+/* CANVAS AREA */
+.canvas-area{
+  display:flex;flex-direction:column;
+  background:var(--bg);overflow:hidden;
+}
+.canvas-toolbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0.65rem 1.25rem;
+  border-bottom:1px solid var(--border);
+  background:var(--surface);
+  flex-shrink:0;
+}
+.toolbar-info{font-size:0.62rem;color:var(--muted);letter-spacing:0.08em;}
+.toolbar-info span{color:var(--muted2);}
+.view-toggle{display:flex;gap:0.3rem;}
+.vt-btn{
+  background:transparent;border:1px solid var(--border);
+  border-radius:3px;padding:0.35rem 0.65rem;
+  font-family:'JetBrains Mono',monospace;font-size:0.6rem;
+  color:var(--muted);cursor:pointer;transition:all 0.15s;
+}
+.vt-btn:hover{border-color:var(--muted2);color:var(--muted2);}
+.vt-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+
+.canvas-viewport{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  overflow:auto;padding:2rem;position:relative;
+}
+
+/* CHECKERBOARD BG */
+.canvas-viewport::before{
+  content:'';position:absolute;inset:0;
+  background-image:
+    linear-gradient(45deg,#161616 25%,transparent 25%),
+    linear-gradient(-45deg,#161616 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,#161616 75%),
+    linear-gradient(-45deg,transparent 75%,#161616 75%);
+  background-size:16px 16px;
+  background-position:0 0,0 8px,8px -8px,-8px 0;
+  opacity:0.5;
+}
+
+.canvas-wrap{position:relative;z-index:1;}
+#output-canvas{
+  display:block;
+  image-rendering:pixelated;
+  image-rendering:crisp-edges;
+  max-width:100%;
+  box-shadow:0 0 0 1px var(--border),0 20px 60px rgba(0,0,0,0.6);
+}
+
+/* EMPTY STATE */
+.empty-state{
+  position:relative;z-index:1;
+  text-align:center;color:var(--muted);
+}
+.es-grid{
+  display:grid;grid-template-columns:repeat(8,20px);
+  grid-template-rows:repeat(8,20px);
+  gap:2px;margin:0 auto 1.5rem;width:fit-content;
+  opacity:0.25;
+}
+.es-cell{background:var(--border2);border-radius:1px;}
+.es-cell.on{background:var(--accent);}
+.es-text{font-size:0.75rem;line-height:1.8;}
+.es-text strong{color:var(--muted2);display:block;margin-bottom:0.25rem;}
+
+/* PROCESSING OVERLAY */
+.processing{
+  display:none;position:absolute;inset:0;z-index:10;
+  background:rgba(13,13,13,0.85);
+  align-items:center;justify-content:center;flex-direction:column;gap:0.75rem;
+}
+.processing.show{display:flex;}
+.proc-bar{width:180px;height:3px;background:var(--border2);border-radius:100px;overflow:hidden;}
+.proc-fill{height:100%;width:0%;background:var(--accent);border-radius:100px;transition:width 0.1s;}
+.proc-text{font-size:0.65rem;color:var(--muted2);letter-spacing:0.1em;}
+
+/* SPLIT VIEW */
+.split-view{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);width:100%;}
+.split-pane{position:relative;background:var(--bg);}
+.split-label{position:absolute;top:8px;left:8px;font-size:0.55rem;letter-spacing:0.15em;text-transform:uppercase;background:rgba(13,13,13,0.8);color:var(--muted2);padding:3px 6px;border-radius:2px;z-index:2;}
+.split-pane canvas,.split-pane img{width:100%;height:auto;display:block;image-rendering:pixelated;}
+
+@media(max-width:700px){
+  .workspace{grid-template-columns:1fr;}
+  .canvas-area{display:none;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-dot"></div>FLUZOlab</div>
+  <span class="header-tag">image dithering tool · v1.0</span>
+</header>
+
+<div class="workspace">
+
+  <!-- ─── PANEL ─── -->
+  <div class="panel">
+
+    <!-- UPLOAD -->
+    <div class="panel-section">
+      <div class="section-label">Imagen</div>
+      <input type="file" id="file-input" accept="image/*" style="display:none"/>
+      <div class="upload-zone" id="upload-zone">
+        <div class="uz-icon">⬆</div>
+        <div class="uz-text"><strong>Arrastra una imagen aquí</strong>PNG, JPG, WEBP</div>
+        <button type="button" class="uz-btn" onclick="document.getElementById('file-input').click()">Seleccionar archivo</button>
+      </div>
+    </div>
+
+    <!-- ALGORITHM -->
+    <div class="panel-section">
+      <div class="section-label">Algoritmo</div>
+      <div class="algo-grid">
+        <div class="algo-btn active" data-algo="floyd">Floyd–<br/>Steinberg</div>
+        <div class="algo-btn" data-algo="atkinson">Atkinson</div>
+        <div class="algo-btn" data-algo="bayer2">Bayer 2×2</div>
+        <div class="algo-btn" data-algo="bayer4">Bayer 4×4</div>
+        <div class="algo-btn" data-algo="bayer8">Bayer 8×8</div>
+        <div class="algo-btn" data-algo="jarvis">Jarvis</div>
+        <div class="algo-btn" data-algo="sierra">Sierra</div>
+        <div class="algo-btn" data-algo="random">Random</div>
+      </div>
+    </div>
+
+    <!-- PALETTE -->
+    <div class="panel-section">
+      <div class="section-label">Paleta</div>
+      <div class="palette-grid" id="palette-grid">
+        <div class="pal-btn active" data-pal="bw">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#000"></div><div class="pal-swatch" style="background:#fff"></div></div>B&W
+        </div>
+        <div class="pal-btn" data-pal="fluzo">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#fff;border:1px solid #333"></div><div class="pal-swatch" style="background:#FF0040"></div></div>FLUZO
+        </div>
+        <div class="pal-btn" data-pal="green">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#001a00"></div><div class="pal-swatch" style="background:#00ff41"></div></div>Matrix
+        </div>
+        <div class="pal-btn" data-pal="amber">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#1a0800"></div><div class="pal-swatch" style="background:#ff8c00"></div></div>Ámbar
+        </div>
+        <div class="pal-btn" data-pal="cyan">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#000d1a"></div><div class="pal-swatch" style="background:#00d4ff"></div></div>Cyan
+        </div>
+        <div class="pal-btn" data-pal="gameboy">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#0f380f"></div><div class="pal-swatch" style="background:#8bac0f"></div><div class="pal-swatch" style="background:#9bbc0f"></div></div>Game Boy
+        </div>
+        <div class="pal-btn" data-pal="risograph">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#ff4466"></div><div class="pal-swatch" style="background:#ffee00"></div><div class="pal-swatch" style="background:#0044cc"></div></div>Riso
+        </div>
+        <div class="pal-btn" data-pal="custom">
+          <div class="pal-preview"><div class="pal-swatch" style="background:#888"></div><div class="pal-swatch" style="background:linear-gradient(90deg,#fff,#000)"></div></div>Custom
+        </div>
+      </div>
+      <div id="custom-colors" style="display:none;margin-top:0.7rem;">
+        <div class="color-pair">
+          <div class="color-field"><label>Color oscuro</label><input type="color" id="col-dark" value="#000000"/></div>
+          <div class="color-field"><label>Color claro</label><input type="color" id="col-light" value="#ffffff"/></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PARAMETERS -->
+    <div class="panel-section">
+      <div class="section-label">Parámetros</div>
+
+      <div class="control">
+        <div class="ctrl-header"><span class="ctrl-label">Threshold</span><span class="ctrl-val" id="v-threshold">128</span></div>
+        <input type="range" id="sl-threshold" min="0" max="255" value="128" oninput="onParam()"/>
+      </div>
+
+      <div class="control">
+        <div class="ctrl-header"><span class="ctrl-label">Escala</span><span class="ctrl-val" id="v-scale">1×</span></div>
+        <input type="range" id="sl-scale" min="1" max="8" value="1" oninput="onParam()"/>
+      </div>
+
+      <div class="control">
+        <div class="ctrl-header"><span class="ctrl-label">Contraste</span><span class="ctrl-val" id="v-contrast">0</span></div>
+        <input type="range" id="sl-contrast" min="-100" max="100" value="0" oninput="onParam()"/>
+      </div>
+
+      <div class="control">
+        <div class="ctrl-header"><span class="ctrl-label">Brillo</span><span class="ctrl-val" id="v-brightness">0</span></div>
+        <input type="range" id="sl-brightness" min="-100" max="100" value="0" oninput="onParam()"/>
+      </div>
+
+      <div class="control">
+        <div class="ctrl-header"><span class="ctrl-label">Difusión de error</span><span class="ctrl-val" id="v-spread">100%</span></div>
+        <input type="range" id="sl-spread" min="10" max="100" value="100" oninput="onParam()"/>
+      </div>
+    </div>
+
+    <!-- ACTIONS -->
+    <div class="panel-section">
+      <div class="section-label">Exportar</div>
+      <button class="action-btn primary" onclick="downloadResult()">↓ Descargar PNG</button>
+      <button class="action-btn secondary" onclick="resetAll()">↺ Resetear todo</button>
+    </div>
+
+  </div>
+
+  <!-- ─── CANVAS AREA ─── -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <div class="toolbar-info">
+        <span id="info-size">—</span> · <span id="info-algo">Floyd–Steinberg</span>
+      </div>
+      <div class="view-toggle">
+        <button class="vt-btn active" data-view="result" onclick="setView('result')">Resultado</button>
+        <button class="vt-btn" data-view="split" onclick="setView('split')">Dividida</button>
+        <button class="vt-btn" data-view="original" onclick="setView('original')">Original</button>
+      </div>
+    </div>
+
+    <div class="canvas-viewport" id="viewport">
+      <!-- PROCESSING -->
+      <div class="processing" id="processing">
+        <div class="proc-bar"><div class="proc-fill" id="proc-fill"></div></div>
+        <div class="proc-text">PROCESANDO...</div>
+      </div>
+
+      <!-- EMPTY STATE -->
+      <div class="empty-state" id="empty-state">
+        <div class="es-grid" id="es-grid"></div>
+        <div class="es-text"><strong>Sin imagen</strong>Sube una imagen en el panel izquierdo<br/>para empezar a aplicar dithering</div>
+      </div>
+
+      <!-- RESULT VIEW -->
+      <div class="canvas-wrap" id="result-view" style="display:none;">
+        <canvas id="output-canvas"></canvas>
+      </div>
+
+      <!-- SPLIT VIEW -->
+      <div class="split-view" id="split-view" style="display:none;">
+        <div class="split-pane">
+          <div class="split-label">ORIGINAL</div>
+          <canvas id="orig-canvas-split"></canvas>
+        </div>
+        <div class="split-pane">
+          <div class="split-label">DITHERED</div>
+          <canvas id="dither-canvas-split"></canvas>
+        </div>
+      </div>
+
+      <!-- ORIGINAL VIEW -->
+      <div class="canvas-wrap" id="original-view" style="display:none;">
+        <canvas id="orig-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────
+let sourceImage = null;
+let sourceCanvas = document.createElement('canvas');
+let sourceCtx = sourceCanvas.getContext('2d');
+let currentAlgo = 'floyd';
+let currentPal = 'bw';
+let currentView = 'result';
+let debounceTimer = null;
+
+// ── PALETTES ───────────────────────────────────
+const PALETTES = {
+  bw:        [[0,0,0],[255,255,255]],
+  fluzo:     [[255,255,255],[255,0,64]],
+  green:     [[0,26,0],[0,255,65]],
+  amber:     [[26,8,0],[255,140,0]],
+  cyan:      [[0,13,26],[0,212,255]],
+  gameboy:   [[15,56,15],[48,98,48],[139,172,15],[155,188,15]],
+  risograph: [[0,0,0],[255,68,102],[255,238,0],[0,68,204],[255,255,255]],
+  custom:    null,
+};
+
+// ── BAYER MATRICES ─────────────────────────────
+const BAYER2 = [[0,2],[3,1]];
+const BAYER4 = [
+  [0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]
+];
+const BAYER8 = [
+  [0,32,8,40,2,34,10,42],[48,16,56,24,50,18,58,26],
+  [12,44,4,36,14,46,6,38],[60,28,52,20,62,30,54,22],
+  [3,35,11,43,1,33,9,41],[51,19,59,27,49,17,57,25],
+  [15,47,7,39,13,45,5,37],[63,31,55,23,61,29,53,21]
+];
+
+// ── EMPTY STATE PATTERN ────────────────────────
+(function buildEmptyGrid(){
+  const grid = document.getElementById('es-grid');
+  const pattern = [
+    0,1,0,0,1,0,0,0,
+    1,0,0,1,0,0,1,0,
+    1,0,1,0,0,0,1,0,
+    0,1,0,0,1,0,0,1,
+    0,0,1,0,1,0,1,0,
+    1,0,0,1,0,1,0,0,
+    0,1,0,0,0,1,0,1,
+    1,0,0,1,0,0,1,0,
+  ];
+  pattern.forEach(v=>{
+    const d=document.createElement('div');
+    d.className='es-cell'+(v?' on':'');
+    grid.appendChild(d);
+  });
+})();
+
+// ── UPLOAD ─────────────────────────────────────
+const zone = document.getElementById('upload-zone');
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag');});
+zone.addEventListener('dragleave',()=>zone.classList.remove('drag'));
+zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag');const f=e.dataTransfer.files[0];if(f&&f.type.startsWith('image/'))loadImage(f);});
+document.getElementById('file-input').addEventListener('change',e=>{if(e.target.files[0])loadImage(e.target.files[0]);});
+
+function loadImage(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      sourceImage = img;
+      sourceCanvas.width = img.width;
+      sourceCanvas.height = img.height;
+      sourceCtx.drawImage(img, 0, 0);
+      document.getElementById('info-size').textContent = `${img.width} × ${img.height}px`;
+      document.getElementById('empty-state').style.display = 'none';
+      drawOriginal();
+      process();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function drawOriginal(){
+  const oc = document.getElementById('orig-canvas');
+  oc.width = sourceImage.width;
+  oc.height = sourceImage.height;
+  oc.getContext('2d').drawImage(sourceImage,0,0);
+  oc.style.maxWidth='100%';
+
+  const osc = document.getElementById('orig-canvas-split');
+  osc.width = sourceImage.width;
+  osc.height = sourceImage.height;
+  osc.getContext('2d').drawImage(sourceImage,0,0);
+}
+
+// ── ALGO PICKER ────────────────────────────────
+document.querySelectorAll('.algo-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.algo-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentAlgo = btn.dataset.algo;
+    const names = {floyd:'Floyd–Steinberg',atkinson:'Atkinson',bayer2:'Bayer 2×2',bayer4:'Bayer 4×4',bayer8:'Bayer 8×8',jarvis:'Jarvis',sierra:'Sierra',random:'Random'};
+    document.getElementById('info-algo').textContent = names[currentAlgo]||currentAlgo;
+    if(sourceImage) process();
+  });
+});
+
+// ── PALETTE PICKER ─────────────────────────────
+document.querySelectorAll('.pal-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.pal-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentPal = btn.dataset.pal;
+    document.getElementById('custom-colors').style.display = currentPal==='custom'?'block':'none';
+    if(sourceImage) process();
+  });
+});
+document.getElementById('col-dark').addEventListener('input',()=>{if(sourceImage)process();});
+document.getElementById('col-light').addEventListener('input',()=>{if(sourceImage)process();});
+
+// ── PARAMETERS ─────────────────────────────────
+function onParam(){
+  document.getElementById('v-threshold').textContent = document.getElementById('sl-threshold').value;
+  document.getElementById('v-scale').textContent = document.getElementById('sl-scale').value+'×';
+  document.getElementById('v-contrast').textContent = document.getElementById('sl-contrast').value;
+  document.getElementById('v-brightness').textContent = document.getElementById('sl-brightness').value;
+  document.getElementById('v-spread').textContent = document.getElementById('sl-spread').value+'%';
+  if(sourceImage){clearTimeout(debounceTimer);debounceTimer=setTimeout(process,80);}
+}
+
+// ── VIEW TOGGLE ────────────────────────────────
+function setView(v){
+  currentView = v;
+  document.querySelectorAll('.vt-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+  document.getElementById('result-view').style.display  = v==='result'  ?'block':'none';
+  document.getElementById('split-view').style.display   = v==='split'   ?'grid' :'none';
+  document.getElementById('original-view').style.display= v==='original'?'block':'none';
+}
+
+// ── HELPERS ────────────────────────────────────
+function hexToRgb(hex){
+  const r=parseInt(hex.slice(1,3),16);
+  const g=parseInt(hex.slice(3,5),16);
+  const b=parseInt(hex.slice(5,7),16);
+  return [r,g,b];
+}
+
+function getPalette(){
+  if(currentPal==='custom'){
+    const dark=hexToRgb(document.getElementById('col-dark').value);
+    const light=hexToRgb(document.getElementById('col-light').value);
+    return [dark,light];
+  }
+  return PALETTES[currentPal];
+}
+
+function findNearest(r,g,b,palette){
+  let best=null,bestDist=Infinity;
+  for(const col of palette){
+    const d=(r-col[0])**2+(g-col[1])**2+(b-col[2])**2;
+    if(d<bestDist){bestDist=d;best=col;}
+  }
+  return best;
+}
+
+function applyAdjustments(data,contrast,brightness){
+  const factor = (259*(contrast+255))/(255*(259-contrast));
+  for(let i=0;i<data.length;i+=4){
+    let r=data[i],g=data[i+1],b=data[i+2];
+    // brightness
+    r=clamp(r+brightness*2.55);
+    g=clamp(g+brightness*2.55);
+    b=clamp(b+brightness*2.55);
+    // contrast
+    r=clamp(factor*(r-128)+128);
+    g=clamp(factor*(g-128)+128);
+    b=clamp(factor*(b-128)+128);
+    data[i]=r;data[i+1]=g;data[i+2]=b;
+  }
+}
+
+function clamp(v){return Math.max(0,Math.min(255,Math.round(v)));}
+function luma(r,g,b){return 0.299*r+0.587*g+0.114*b;}
+
+// ── DITHERING ALGORITHMS ───────────────────────
+function ditherFloydSteinberg(data,w,h,palette,spread){
+  const s=spread/100;
+  const buf=new Float32Array(data.length);
+  for(let i=0;i<data.length;i++) buf[i]=data[i];
+
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const idx=(y*w+x)*4;
+      const nr=clamp(buf[idx]),ng=clamp(buf[idx+1]),nb=clamp(buf[idx+2]);
+      const [pr,pg,pb]=findNearest(nr,ng,nb,palette);
+      data[idx]=pr;data[idx+1]=pg;data[idx+2]=pb;
+      const er=(nr-pr)*s,eg=(ng-pg)*s,eb=(nb-pb)*s;
+      function spread_(dx,dy,f){
+        if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)return;
+        const i2=((y+dy)*w+(x+dx))*4;
+        buf[i2]+=er*f;buf[i2+1]+=eg*f;buf[i2+2]+=eb*f;
+      }
+      spread_(1,0,7/16);spread_(-1,1,3/16);spread_(0,1,5/16);spread_(1,1,1/16);
+    }
+  }
+}
+
+function ditherAtkinson(data,w,h,palette,spread){
+  const s=spread/100;
+  const buf=new Float32Array(data.length);
+  for(let i=0;i<data.length;i++) buf[i]=data[i];
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const idx=(y*w+x)*4;
+      const nr=clamp(buf[idx]),ng=clamp(buf[idx+1]),nb=clamp(buf[idx+2]);
+      const [pr,pg,pb]=findNearest(nr,ng,nb,palette);
+      data[idx]=pr;data[idx+1]=pg;data[idx+2]=pb;
+      const er=(nr-pr)*s/8,eg=(ng-pg)*s/8,eb=(nb-pb)*s/8;
+      [[1,0],[2,0],[-1,1],[0,1],[1,1],[0,2]].forEach(([dx,dy])=>{
+        if(x+dx<0||x+dx>=w||y+dy>=h)return;
+        const i2=((y+dy)*w+(x+dx))*4;
+        buf[i2]+=er;buf[i2+1]+=eg;buf[i2+2]+=eb;
+      });
+    }
+  }
+}
+
+function ditherJarvis(data,w,h,palette,spread){
+  const s=spread/100;
+  const buf=new Float32Array(data.length);
+  for(let i=0;i<data.length;i++) buf[i]=data[i];
+  const matrix=[[1,0,7/48],[2,0,5/48],[-2,1,3/48],[-1,1,5/48],[0,1,7/48],[1,1,5/48],[2,1,3/48],[-2,2,1/48],[-1,2,3/48],[0,2,5/48],[1,2,3/48],[2,2,1/48]];
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const idx=(y*w+x)*4;
+      const nr=clamp(buf[idx]),ng=clamp(buf[idx+1]),nb=clamp(buf[idx+2]);
+      const [pr,pg,pb]=findNearest(nr,ng,nb,palette);
+      data[idx]=pr;data[idx+1]=pg;data[idx+2]=pb;
+      const er=(nr-pr)*s,eg=(ng-pg)*s,eb=(nb-pb)*s;
+      matrix.forEach(([dx,dy,f])=>{
+        if(x+dx<0||x+dx>=w||y+dy>=h)return;
+        const i2=((y+dy)*w+(x+dx))*4;
+        buf[i2]+=er*f;buf[i2+1]+=eg*f;buf[i2+2]+=eb*f;
+      });
+    }
+  }
+}
+
+function ditherSierra(data,w,h,palette,spread){
+  const s=spread/100;
+  const buf=new Float32Array(data.length);
+  for(let i=0;i<data.length;i++) buf[i]=data[i];
+  const matrix=[[1,0,5/32],[2,0,3/32],[-2,1,2/32],[-1,1,4/32],[0,1,5/32],[1,1,4/32],[2,1,2/32],[-1,2,2/32],[0,2,3/32],[1,2,2/32]];
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const idx=(y*w+x)*4;
+      const nr=clamp(buf[idx]),ng=clamp(buf[idx+1]),nb=clamp(buf[idx+2]);
+      const [pr,pg,pb]=findNearest(nr,ng,nb,palette);
+      data[idx]=pr;data[idx+1]=pg;data[idx+2]=pb;
+      const er=(nr-pr)*s,eg=(ng-pg)*s,eb=(nb-pb)*s;
+      matrix.forEach(([dx,dy,f])=>{
+        if(x+dx<0||x+dx>=w||y+dy>=h)return;
+        const i2=((y+dy)*w+(x+dx))*4;
+        buf[i2]+=er*f;buf[i2+1]+=eg*f;buf[i2+2]+=eb*f;
+      });
+    }
+  }
+}
+
+function ditherBayer(data,w,h,palette,threshold,matrix){
+  const n=matrix.length;
+  const maxVal=n*n;
+  for(let y=0;y<h;y++){
+    for(let x=0;x<w;x++){
+      const idx=(y*w+x)*4;
+      const r=data[idx],g=data[idx+1],b=data[idx+2];
+      const bv=(matrix[y%n][x%n]/maxVal-0.5)*(threshold/1.5);
+      const [pr,pg,pb]=findNearest(clamp(r+bv),clamp(g+bv),clamp(b+bv),palette);
+      data[idx]=pr;data[idx+1]=pg;data[idx+2]=pb;
+    }
+  }
+}
+
+function ditherRandom(data,w,h,palette,threshold){
+  for(let i=0;i<data.length;i+=4){
+    const noise=(Math.random()-0.5)*threshold*1.5;
+    const r=clamp(data[i]+noise),g=clamp(data[i+1]+noise),b=clamp(data[i+2]+noise);
+    const [pr,pg,pb]=findNearest(r,g,b,palette);
+    data[i]=pr;data[i+1]=pg;data[i+2]=pb;
+  }
+}
+
+// ── MAIN PROCESS ───────────────────────────────
+function process(){
+  if(!sourceImage)return;
+
+  const threshold  = +document.getElementById('sl-threshold').value;
+  const scale      = +document.getElementById('sl-scale').value;
+  const contrast   = +document.getElementById('sl-contrast').value;
+  const brightness = +document.getElementById('sl-brightness').value;
+  const spread     = +document.getElementById('sl-spread').value;
+  const palette    = getPalette();
+
+  // Scale down for pixelated look
+  const sw = Math.floor(sourceImage.width/scale);
+  const sh = Math.floor(sourceImage.height/scale);
+
+  // Get scaled pixel data
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width=sw; tmpCanvas.height=sh;
+  const tmpCtx = tmpCanvas.getContext('2d');
+  tmpCtx.drawImage(sourceImage,0,0,sw,sh);
+  const imgData = tmpCtx.getImageData(0,0,sw,sh);
+  const data = imgData.data;
+
+  // Adjustments
+  applyAdjustments(data,contrast,brightness);
+
+  // Dither
+  switch(currentAlgo){
+    case 'floyd':   ditherFloydSteinberg(data,sw,sh,palette,spread); break;
+    case 'atkinson':ditherAtkinson(data,sw,sh,palette,spread); break;
+    case 'jarvis':  ditherJarvis(data,sw,sh,palette,spread); break;
+    case 'sierra':  ditherSierra(data,sw,sh,palette,spread); break;
+    case 'bayer2':  ditherBayer(data,sw,sh,palette,threshold,BAYER2); break;
+    case 'bayer4':  ditherBayer(data,sw,sh,palette,threshold,BAYER4); break;
+    case 'bayer8':  ditherBayer(data,sw,sh,palette,threshold,BAYER8); break;
+    case 'random':  ditherRandom(data,sw,sh,palette,threshold); break;
+  }
+
+  tmpCtx.putImageData(imgData,0,0);
+
+  // Draw to output at original size (pixelated)
+  const out = document.getElementById('output-canvas');
+  out.width = sourceImage.width;
+  out.height = sourceImage.height;
+  const outCtx = out.getContext('2d');
+  outCtx.imageSmoothingEnabled = false;
+  outCtx.drawImage(tmpCanvas,0,0,sourceImage.width,sourceImage.height);
+  out.style.maxWidth = '100%';
+
+  // Split view
+  const dsc = document.getElementById('dither-canvas-split');
+  dsc.width = sourceImage.width;
+  dsc.height = sourceImage.height;
+  const dscCtx = dsc.getContext('2d');
+  dscCtx.imageSmoothingEnabled = false;
+  dscCtx.drawImage(tmpCanvas,0,0,sourceImage.width,sourceImage.height);
+
+  // Show result
+  document.getElementById('empty-state').style.display='none';
+  setView(currentView);
+  document.getElementById('result-view').style.display  = currentView==='result'  ?'block':'none';
+  document.getElementById('split-view').style.display   = currentView==='split'   ?'grid':'none';
+  document.getElementById('original-view').style.display= currentView==='original'?'block':'none';
+}
+
+// ── DOWNLOAD ───────────────────────────────────
+function downloadResult(){
+  const canvas = document.getElementById('output-canvas');
+  if(!canvas.width){alert('Sube una imagen primero.');return;}
+  const a=document.createElement('a');
+  a.download=`dithered_${currentAlgo}_${currentPal}.png`;
+  a.href=canvas.toDataURL('image/png');
+  a.click();
+}
+
+// ── RESET ──────────────────────────────────────
+function resetAll(){
+  sourceImage=null;
+  document.getElementById('file-input').value='';
+  document.getElementById('empty-state').style.display='block';
+  document.getElementById('result-view').style.display='none';
+  document.getElementById('split-view').style.display='none';
+  document.getElementById('original-view').style.display='none';
+  document.getElementById('sl-threshold').value=128;
+  document.getElementById('sl-scale').value=1;
+  document.getElementById('sl-contrast').value=0;
+  document.getElementById('sl-brightness').value=0;
+  document.getElementById('sl-spread').value=100;
+  onParam();
+  document.getElementById('info-size').textContent='—';
+}
+</script>
+</body>
+</html>
